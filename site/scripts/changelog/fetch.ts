@@ -1,5 +1,5 @@
 #!/usr/bin/env tsx
-// Fetch the generated changelog from the `changelog-data` branch and lay the
+// Fetch the generated changelog from the `changelog/data` branch and lay the
 // curated highlights and notes from main over it. The `changelog` content
 // collection reads the result from .build/changelog. Runs before every build
 // and dev server (package.json prebuild/predev).
