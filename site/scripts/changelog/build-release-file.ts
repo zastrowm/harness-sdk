@@ -20,7 +20,7 @@ function fileNameFor(sdk: string, language: string | undefined, version: string)
 
 /**
  * Path of a release's changelog file relative to the root of the
- * `changelog-data` branch, or null if the tag is out of scope.
+ * `changelog/data` branch, or null if the tag is out of scope.
  */
 export function releaseFilePath(repo: string, tag: string): string | null {
   const meta = tagToMeta(repo, tag)

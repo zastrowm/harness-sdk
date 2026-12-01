@@ -4,10 +4,10 @@ The changelog pages on strandsagents.com are built from one file per release. Th
 
 | What | Where | Who writes it |
 |---|---|---|
-| Generated release files | `changelog/<product>/<release>.md` on the `changelog-data` branch | `changelog-sync.yml`, pushing directly with `GITHUB_TOKEN` |
+| Generated release files | `changelog/<product>/<release>.md` on the `changelog/data` branch | `changelog-sync.yml`, pushing directly with `GITHUB_TOKEN` |
 | Curated highlights and notes | `site/src/content/changelog-curated/<product>/<release>.md` on `main` | People, in normal reviewed PRs |
 
-Before every build and dev server, `npm run changelog:fetch` (`site/scripts/changelog/fetch.ts`) shallow-fetches the `changelog-data` branch, lays the curated files over it, and writes the result to `site/.build/changelog`, which the `changelog` content collection reads. The fetch is a plain `git fetch`, so it needs no token and doesn't count against GitHub API rate limits.
+Before every build and dev server, `npm run changelog:fetch` (`site/scripts/changelog/fetch.ts`) shallow-fetches the `changelog/data` branch, lays the curated files over it, and writes the result to `site/.build/changelog`, which the `changelog` content collection reads. The fetch is a plain `git fetch`, so it needs no token and doesn't count against GitHub API rate limits.
 
 ## Why generated files are cached at all
 
@@ -22,6 +22,8 @@ Each release file comes from the GitHub API: a compare between the release tag a
 - at the start of every **Docs: Deploy to GitHub Pages** run, so a deploy never ships without a release's changelog.
 
 Nothing waits on a person. To publish a release's changelog, run the docs deploy.
+
+The branch name sits under `changelog/` because the "unrecognized branches — block creation" ruleset requires a PR for every branch outside a short list of patterns, and `changelog/**` is one of them. `github-actions[bot]` can push to it directly, as it does to `gh-pages`.
 
 ## Release process
 
@@ -48,7 +50,7 @@ Both parts are optional. Only `highlights` is allowed in the frontmatter, becaus
 `npm run dev` and `npm run build` fetch the data branch for you. To work offline, or against a local checkout of the data branch:
 
 ```bash
-git worktree add ../changelog-data origin/changelog-data
+git worktree add ../changelog-data origin/changelog/data
 CHANGELOG_DATA_SOURCE=../changelog-data npm run dev
 ```
 
@@ -63,12 +65,12 @@ npm run changelog:sync -- --mode backfill --skip-existing --source-repo strands-
 
 ## Forks
 
-The fetch reads `$GITHUB_REPOSITORY`'s `changelog-data` branch when that repository has one, then upstream's, so a fork's own builds pick up its own data branch. Set `CHANGELOG_DATA_REPOSITORY=<owner/name>` to read only one repository. The 2-hourly schedule runs only upstream; a fork can dispatch `Changelog: Sync` by hand.
+The fetch reads `$GITHUB_REPOSITORY`'s `changelog/data` branch when that repository has one, then upstream's, so a fork's own builds pick up its own data branch. Set `CHANGELOG_DATA_REPOSITORY=<owner/name>` to read only one repository. The 2-hourly schedule runs only upstream; a fork can dispatch `Changelog: Sync` by hand.
 
 ## Recovery
 
 - **Missed release**: dispatch `Changelog: Sync`, wait for the 2-hourly run, or run the docs deploy, which syncs first.
 - **Re-render a synced release**: dispatch `Changelog: Sync` with its tag.
-- **Bad generated file**: dispatch `Changelog: Sync` with its tag to regenerate it, or fix it with a commit to `changelog-data`. A curated file on `main` overrides its highlights and notes.
+- **Bad generated file**: dispatch `Changelog: Sync` with its tag to regenerate it, or fix it with a commit to `changelog/data`. A curated file on `main` overrides its highlights and notes.
 - **GitHub API down during a deploy**: run the deploy with `skip_changelog_sync` checked. It publishes whatever the data branch already has.
-- **Data branch missing** (for example in a new fork): create it with one commit holding `changelog/<product>/<release>.md` files, such as a copy of upstream's branch: `git fetch https://github.com/strands-agents/harness-sdk changelog-data && git push origin FETCH_HEAD:refs/heads/changelog-data`.
+- **Data branch missing** (for example in a new fork): create it with one commit holding `changelog/<product>/<release>.md` files, such as a copy of upstream's branch: `git fetch https://github.com/strands-agents/harness-sdk changelog/data && git push origin FETCH_HEAD:refs/heads/changelog/data`.

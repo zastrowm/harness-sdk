@@ -12,7 +12,7 @@
  *                       newest release date if that is later
  *   - /blog/          → newest blog post commit
  *   - /changelog/**   → release dates from the changelog files. Those are
- *                       fetched from the changelog-data branch into
+ *                       fetched from the changelog/data branch into
  *                       .build/changelog, so main's git history has no
  *                       commits for them.
  *   - /docs/api/**    → newest release date for the matching SDK stream
