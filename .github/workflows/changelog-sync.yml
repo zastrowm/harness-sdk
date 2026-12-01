@@ -43,7 +43,7 @@ jobs:
       startsWith(github.event.release.tag_name, 'harness-typescript/v') ||
       startsWith(github.event.release.tag_name, 'harness-cli/v') ||
       startsWith(github.event.release.tag_name, 'v'))
-    runs-on: strands-agents_ubuntu-latest_4-core
+    runs-on: ubuntu-latest
     # Every run pushes to the same branch, so runs are serialized. A queued run
     # that GitHub replaces with a newer one loses nothing: each run generates
     # everything still missing.
