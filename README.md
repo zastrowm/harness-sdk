@@ -1,4 +1,4 @@
-# changelog-data
+# changelog/data
 
 Generated release notes for the [strandsagents.com changelog](https://strandsagents.com/changelog/).
 
