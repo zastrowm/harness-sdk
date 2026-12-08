@@ -11,6 +11,7 @@ import { pathWithBase } from './util/links'
 import { navLinks, type NavLink } from './config/navbar'
 import { isNew, NEW_BADGE } from './util/new-badge'
 import { buildIntegrationsSidebar } from './util/integrations-sidebar'
+import { catalogTypePath, integrationPageType, isCatalogPath } from './util/catalog-routes'
 import { buildLastModMap, getGitPrefix } from './util/git-dates'
 import { isSampleGuidePath } from './util/sample-guides'
 
@@ -21,10 +22,14 @@ function isSidebarGroup(entry: SidebarEntry): entry is SidebarGroup {
   return entry.type === 'group'
 }
 
+function getNavBasePaths(link: NavLink): string[] {
+  const basePath = link.basePath || link.href
+  return Array.isArray(basePath) ? basePath : [basePath]
+}
+
 /**
  * Find which nav section the current page belongs to based on URL path.
  * Matches the most specific basePath (longest match wins).
- * Also checks additionalBasePaths for nav items that span multiple sections.
  */
 export function findCurrentNavSection(currentPath: string, links: NavLink[]): NavLink | undefined {
   let bestMatch: NavLink | undefined
@@ -32,8 +37,7 @@ export function findCurrentNavSection(currentPath: string, links: NavLink[]): Na
 
   for (const link of links) {
     if (link.external) continue
-    const basePaths = link.basePath ? (Array.isArray(link.basePath) ? link.basePath : [link.basePath]) : [link.href]
-    for (const bp of basePaths) {
+    for (const bp of getNavBasePaths(link)) {
       if (currentPath.startsWith(bp) && bp.length > bestMatchLength) {
         bestMatch = link
         bestMatchLength = bp.length
@@ -45,27 +49,24 @@ export function findCurrentNavSection(currentPath: string, links: NavLink[]): Na
 }
 
 /**
- * Filter sidebar entries to only include items matching one or more base paths.
+ * Filter sidebar entries to the current navigation section.
  * If the result is a single top-level group, unwrap it to return just its entries.
  */
-export function filterSidebarByBasePath(entries: SidebarEntry[], basePath: string | string[]): SidebarEntry[] {
-  const basePaths = Array.isArray(basePath) ? basePath : [basePath]
-
-  const matchesAnyBase = (href: string) => basePaths.some((bp) => href.startsWith(bp))
+export function filterSidebar(entries: SidebarEntry[], matchesSection: (href: string) => boolean): SidebarEntry[] {
   const isExternal = (href: string) => /^https?:\/\//.test(href)
 
-  // Whether this level has a direct base-path match. External links (a project
+  // Whether this level has a direct section match. External links (a project
   // repo, say) ride along with a sibling section landing page, but not with a
   // match nested inside another product's subgroup.
-  const anchored = entries.some((entry) => entry.type === 'link' && matchesAnyBase(entry.href))
+  const anchored = entries.some((entry) => entry.type === 'link' && matchesSection(entry.href))
 
   const filtered = entries
     .map((entry) => {
       if (entry.type === 'link') {
-        return matchesAnyBase(entry.href) || (anchored && isExternal(entry.href)) ? entry : null
+        return matchesSection(entry.href) || (anchored && isExternal(entry.href)) ? entry : null
       }
       if (entry.type === 'group') {
-        const filteredEntries = filterSidebarByBasePath(entry.entries, basePaths)
+        const filteredEntries = filterSidebar(entry.entries, matchesSection)
         return filteredEntries.length > 0 ? { ...entry, entries: filteredEntries } : null
       }
       return null
@@ -173,15 +174,32 @@ export const onRequest = defineRouteMiddleware(async (context) => {
   // "Add Your Integration" renders inside the /integrations catalog rail (its own
   // browse sidebar) rather than sidebar-less, so it reads as part of that section.
   if (currentSlug === 'docs/integrations/get-featured') {
-    starlightRoute.sidebar = applyCollapse(await buildIntegrationsSidebar(currentSlug))
+    starlightRoute.sidebar = applyCollapse(await buildIntegrationsSidebar('/docs/integrations/get-featured/'))
     starlightRoute.pagination = { prev: undefined, next: undefined }
     return
   }
 
-  // Integration pages hide the sidebar so they render at Starlight's sidebar-less width.
-  if (currentSlug === 'docs/integrations' || currentSlug.startsWith('docs/integrations/')) {
-    starlightRoute.hasSidebar = false
-    starlightRoute.sidebar = []
+  // The catalog pages (/integrations/ and each type's /docs/integrations/<slug>/)
+  // supply their own sidebar: a single group of type links. Keep that group
+  // intact (skipping the base-path filter that would otherwise unwrap a lone
+  // top-level group into headerless links) so it renders with a section header
+  // and indented items like the product rails. Checked before the integration
+  // docs below, which share the /docs/integrations/ prefix.
+  if (isCatalogPath(currentPath)) {
+    starlightRoute.sidebar = applyCollapse(sidebar)
+    starlightRoute.pagination = { prev: undefined, next: undefined }
+    return
+  }
+
+  // Integration docs pages open as a dialog over their type's catalog
+  // (overrides/PageFrame.astro): the rail is the catalog's, with the type
+  // current. The outline moves into the dialog (IntegrationModal.astro), so
+  // Starlight lays the page out as the catalog behind it, with no TOC column.
+  const integrationType = integrationPageType(currentSlug)
+  if (integrationType) {
+    starlightRoute.sidebar = applyCollapse(await buildIntegrationsSidebar(catalogTypePath(integrationType)))
+    context.locals.integrationToc = starlightRoute.toc
+    starlightRoute.toc = undefined
     starlightRoute.pagination = { prev: undefined, next: undefined }
     return
   }
@@ -197,16 +215,6 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 
   // Generated sample guides supply their own language/category sidebar.
   if (isSampleGuidePath(currentPath)) return
-
-  // The /integrations/ catalog page supplies its own sidebar: a single group of
-  // type filters. Keep that group intact (skipping the base-path filter that
-  // would otherwise unwrap a lone top-level group into headerless links) so it
-  // renders with a section header and indented items like the product rails.
-  if (currentPath === pathWithBase('/integrations/')) {
-    starlightRoute.sidebar = applyCollapse(sidebar)
-    starlightRoute.pagination = { prev: undefined, next: undefined }
-    return
-  }
 
   if (currentSlug.startsWith('docs/api/python') || currentSlug.startsWith('docs/api/typescript')) {
     const docInfos = await loadDocInfos()
@@ -269,20 +277,18 @@ export const onRequest = defineRouteMiddleware(async (context) => {
     return
   }
 
-  const bp = currentNav.basePath || currentNav.href
-  const allBasePaths = Array.isArray(bp) ? bp : [bp]
-
-  // Otherwise filter it down to the major section that we're in. The scoped
-  // result renders as the left sidebar (Starlight's normal rail).
-  const filteredSidebar = filterSidebarByBasePath(sidebar, allBasePaths)
+  const basePaths = getNavBasePaths(currentNav)
+  const matchesSection = (href: string) =>
+    basePaths.some((basePath) => href.startsWith(basePath)) &&
+    (!currentNav.excludeNestedSections || findCurrentNavSection(href, navLinks) === currentNav)
+  const filteredSidebar = filterSidebar(sidebar, matchesSection)
   starlightRoute.sidebar = applyNewBadges(applyCollapse(filteredSidebar), await buildNewPageHrefs(new Date()))
 
   // Starlight pre-computes pagination before middleware; prune links outside the current nav section.
-  const matchesAnyBase = (href: string) => allBasePaths.some((bp) => href.startsWith(bp))
   const titlesByHref = await buildTitlesByHref()
   const { prev, next } = starlightRoute.pagination
   starlightRoute.pagination = {
-    prev: prev && matchesAnyBase(prev.href) ? { ...prev, label: titlesByHref.get(prev.href) ?? prev.label } : undefined,
-    next: next && matchesAnyBase(next.href) ? { ...next, label: titlesByHref.get(next.href) ?? next.label } : undefined,
+    prev: prev && matchesSection(prev.href) ? { ...prev, label: titlesByHref.get(prev.href) ?? prev.label } : undefined,
+    next: next && matchesSection(next.href) ? { ...next, label: titlesByHref.get(next.href) ?? next.label } : undefined,
   }
 })
