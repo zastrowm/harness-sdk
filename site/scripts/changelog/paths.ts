@@ -5,7 +5,7 @@
 // laid over the generated files at fetch time (see curate.ts).
 
 /** Branch that holds the generated release files. */
-export const DATA_BRANCH = 'data/changelog'
+export const DATA_BRANCH = 'data/changelog-test'
 
 /** Folder on the data branch that holds `<sdk>/<file>.md` release files. */
 export const DATA_SUBDIR = 'changelog'

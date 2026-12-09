@@ -47,7 +47,7 @@ jobs:
       startsWith(github.event.release.tag_name, 'harness-rust/v') ||
       startsWith(github.event.release.tag_name, 'harness-cli/v') ||
       startsWith(github.event.release.tag_name, 'v'))
-    runs-on: strands-agents_ubuntu-latest_4-core
+    runs-on: ubuntu-latest
     # Runs are serialized per job. A queued job that GitHub replaces with a
     # newer one loses nothing: each run generates everything the branch is
     # still missing. The artifact holds only the files this run wrote, so an
@@ -60,7 +60,7 @@ jobs:
     permissions:
       contents: read
     env:
-      DATA_BRANCH: data/changelog
+      DATA_BRANCH: data/changelog-test
       CHANGELOG_DATA_DIR: ${{ github.workspace }}/changelog-data
     steps:
       - uses: actions/checkout@v7
@@ -154,7 +154,7 @@ jobs:
     needs: generate-data
     # Skipped when generate-data wrote nothing, the common case on the schedule.
     if: ${{ !cancelled() && needs.generate-data.outputs.count != '' && needs.generate-data.outputs.count != '0' }}
-    runs-on: strands-agents_ubuntu-latest_4-core
+    runs-on: ubuntu-latest
     concurrency:
       group: changelog-data-push
       cancel-in-progress: false
@@ -163,7 +163,7 @@ jobs:
     permissions:
       contents: write
     env:
-      DATA_BRANCH: data/changelog
+      DATA_BRANCH: data/changelog-test
     steps:
       - name: Check out the data branch
         uses: actions/checkout@v7
