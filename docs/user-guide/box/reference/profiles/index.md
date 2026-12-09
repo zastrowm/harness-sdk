@@ -78,7 +78,7 @@ An agent pack writes these keys in `[run]`, `[env]`, and `[filesystem]`. A suppo
 | List | What an entry does |
 | --- | --- |
 | `read`, `write` | Grants reading or writing the path, and everything below a folder. Pair a `write` entry with a `read` entry for the same path. |
-| `read_file`, `write_file` | Grants reading or writing one file. |
+| `read_file`, `write_file` | Grants reading or writing one file. In `[agent]`, `[tool.<name>]`, and `[mcp.<name>]`, `box` leaves out an entry for an existing file that lies inside a folder the same table’s `read` or `write` names, unless the file is a link that points outside that folder. The folder entry covers the file, and a `deny` entry still refuses it. |
 | `list` | Grants listing a folder without reading its files, on macOS. Linux refuses this list. |
 | `metadata` | Grants reading file properties below a folder, on macOS. Linux ignores it. Not in a tool table. |
 | `exec` | Grants running the path, or the programs below a folder. Not in a tool table. |
@@ -229,7 +229,7 @@ A filesystem list entry is a path. So is a `command` element that is the program
 2.  Each later placeholder fills one folder or file name. Its value holds no `/`, and it is not `.` or `..`.
 3.  The result is an absolute path, or a path that starts with `~/` for your home directory, and it holds no `..`.
 
-`box` refuses a path that goes through a link inside a folder the box can write, because the agent could change that link. Those folders are your project, the run’s storage, `~/.strands/box`, and each folder that a `write` entry names. Name the real path instead. A link above such a folder is fine, such as `/tmp` on macOS. An entry whose path does not exist stops the run, so mark an entry that some machines lack `optional = true`. [Values](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/design/cli/profile-language.md#values) says how `box` writes each value safely into the run’s files.
+`box` refuses a path that goes through a link inside a folder the box can write, because the agent could change that link. Those folders are your project, the run’s storage, `~/.strands/box`, and each folder that a `write` entry names. Name the real path instead. A link above such a folder is fine, such as `/tmp` on macOS. An entry whose path does not exist stops the run, so mark an entry that some machines lack `optional = true`. [Values](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/design/cli/profile-language.md#values) says how `box` writes each value safely into the run’s files.
 
 ## `when`
 
@@ -277,9 +277,9 @@ box = ">=0.3.0"
 
 ## Merge order
 
-`box` merges each name in `packs` after its own `extend`, left to right, each pack once, then each [plugin](/docs/user-guide/box/plugins/index.md) in `plugins`, and your profile last, so the profile wins. Tables merge key by key, and a later file can change a key but cannot remove one. These lists join: the filesystem lists, `dependency`, `[storage] directories`, the `[[storage.files]]` and `[[storage.hooks]]` rows, the `[[mcp-servers]]` rows, and a tool’s own `directories` and `files` in `[tool.<name>.storage]`. Every other list is replaced, `command` included, so add arguments to the agent with `agent-args`.
+`box` merges each name in `packs` after its own `extend`, left to right, each pack once, then each [plugin](/docs/user-guide/box/plugins/index.md) in `plugins`, and your profile last, so the profile wins. Tables merge key by key, and a later file can change a key but cannot remove one. These lists join: the filesystem lists, the `mach` lists of `[mcp.<name>]`, `dependency`, `[storage] directories`, the `[[storage.files]]` and `[[storage.hooks]]` rows, the `[[mcp-servers]]` rows, and a tool’s own `directories` and `files` in `[tool.<name>.storage]`. Every other list is replaced, `command` included, so add arguments to the agent with `agent-args`.
 
-Each route and each `env://` variable a route reads comes from one pack, though your profile can change a route’s keys. To replace a tool that `box` finds, write its `[tool.<name>]` in your profile, or in your own pack, with a `command` and no `program`, as [A tool table in the full form](#a-tool-table-in-the-full-form) says. [Composition](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/design/cli/profile-language.md#composition) has the full rules.
+Each route and each `env://` variable a route reads comes from one pack, though your profile can change a route’s keys. To replace a tool that `box` finds, write its `[tool.<name>]` in your profile, or in your own pack, with a `command` and no `program`, as [A tool table in the full form](#a-tool-table-in-the-full-form) says. [Composition](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/design/cli/profile-language.md#composition) has the full rules.
 
 ## Routes and other hosts
 
@@ -345,7 +345,7 @@ An `[mcp.<name>]` table names a server by its name in the agent’s settings. Th
 | Table | Who holds it | What it does |
 | --- | --- | --- |
 | With a `type` (`"stdio"` or `"http"`) | Only a profile. | Declares the server yourself, with Box’s [`[mcp.<name>]`](/docs/user-guide/box/reference/configuration/index.md#mcpname) keys. It takes the place of the server `box` would declare. |
-| Without a `type` | A profile, or a pack (only `filesystem` and `network`). | Adds to a server that `box` declares: grants in `filesystem`, and `destinations` for a server at a URL. The packs’ tables apply first, then your profile’s. If `box` declares no server of that name, it leaves the table out and says so. It gives the server no key: a `secret` that adds to or changes the server’s own key leaves the server out. To give a server a key, declare it with a `type` and its own `destinations`. |
+| Without a `type` | A profile, or a pack (only `filesystem`, `network`, and `mach`). | Adds to a server that `box` declares: grants in `filesystem` and `mach`, and `destinations` for a server at a URL. The packs’ tables apply first, then your profile’s. If `box` declares no server of that name, it leaves the table out and says so. It gives the server no key: a `secret` that adds to or changes the server’s own key leaves the server out. To give a server a key, declare it with a `type` and its own `destinations`. |
 
 ```toml
 [mcp.fetch.filesystem]
@@ -356,9 +356,23 @@ destinations = ["cdn.example.com"]
 ```
 
 -   With a `type`, the agent still starts the server from its entry in the agent’s settings. When your table’s command has the entry’s program name and arguments, `box` writes the entry with the program name alone, without its folder, and leaves out its environment fields. The agent then starts your server, and can’t read the keys that entry held. Otherwise the entry stays as it was imported, keys included, and the `no automatic MCP declaration` line for the server says so. One case differs: an entry whose `env` sets a variable that a [secret source](/docs/user-guide/box/plugins/index.md) passes to its program as a credential, or holds your value of one, loses its `env` too. It keeps its command, and the line for the server has no such note. An entry whose arguments hold your value of one loses its arguments, whether or not your table matches it, so the agent can’t pass that value to a server. The same name alone is not enough. So keep the entry’s program name and arguments the same as your table’s, and after you change them, update the entry and follow the [refresh steps](/docs/user-guide/box/troubleshooting/index.md#box-lists-an-mcp-server-but-my-agent-doesnt-show-it).
+    
 -   `destinations` adds hosts that the agent can reach for that server, and the server keeps its own host. If the server takes a key, the box sends that key to these hosts too. A host that another server or a route uses stops the run, and a `*.` wildcard that overlaps the server’s own host and port declares no server.
+    
 -   When you add to a server, `box` checks its fixed file arguments. If one names an existing file that a program in the box can write, such as `--db-path=data.sqlite` in your project, the run stops. The arguments the agent supplies are not checked, so give the server only the grants those calls need.
--   In a pack, a `when` goes on one filesystem entry, not on the table.
+    
+-   `mach` takes `register` and `lookup`, the lists of macOS Mach services that one local server may use, as Box Core’s [Mach services](/docs/user-guide/box/reference/configuration/index.md#mach-services) says. `box` writes them into `box.toml` as you wrote them, and Box Core refuses a name that could reach Apple’s services before the run starts. Linux ignores the table.
+    
+    ```toml
+    [mcp.playwright.mach]
+    register = ["org.chromium.Chromium.MachPortRendezvousServer.*"]
+    lookup = ["org.chromium.Chromium.MachPortRendezvousServer.*"]
+    ```
+    
+-   A server at a URL runs no program in the box, so `box` leaves `filesystem`, `mach`, and `network` out of it, whether `box` finds the server or your profile declares it with `type = "http"`. `box profile show` lists each one it leaves out and the files that set it, and the run goes on.
+    
+-   In a pack, a `when` goes on one entry of a list, not on the table.
+    
 
 ### Install an MCP server from a private npm registry
 
@@ -378,7 +392,7 @@ The server can read every credential in that file, though the agent can’t, and
 
 A tool is a program that the agent runs from its shell, such as `git` or `npm`. A [tool pack](/docs/user-guide/box/packs/index.md#tool-packs) writes one tool, and a `[tool.<name>]` table in a profile or a pack adds to a tool or writes one. [Add or remove a toolchain](/docs/user-guide/box/profiles/index.md#add-or-remove-a-toolchain) shows how a profile picks its tools. Local MCP servers reuse the launcher packs, such as `@box/npx`, without the pack in `packs`.
 
-When a run starts, `box` finds each tool’s `program` on your `PATH`, the same one the agent gets when it types the name. It skips a tool whose program is missing, or is in your project, the run’s storage, `~/.strands/box`, or a folder the agent can write, and prints a line such as `box: skipped tool cargo (@box/cargo): cargo is not on PATH`. In a tool table with a `program`, a grant whose path is not on your machine is dropped, and a `*` in one part of a path matches each name that is there, so `${{ root.parent }}/share/node-*` finds `share/node-20`. A `deny` entry stays as written and holds no `*`. `box profile show` lists each skipped tool and each path it dropped. [Resolution](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/design/cli/profile-language.md#resolution) has the background, including scripts whose `#!` line names another tool.
+When a run starts, `box` finds each tool’s `program` on your `PATH`, the same one the agent gets when it types the name. It skips a tool whose program is missing, or is in your project, the run’s storage, `~/.strands/box`, or a folder the agent can write, and prints a line such as `box: skipped tool cargo (@box/cargo): cargo is not on PATH`. In a tool table with a `program`, a grant whose path is not on your machine is dropped, and a `*` in one part of a path matches each name that is there, so `${{ root.parent }}/share/node-*` finds `share/node-20`. A `deny` entry stays as written and holds no `*`. `box profile show` lists each skipped tool and each path it dropped. [Resolution](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/design/cli/profile-language.md#resolution) has the background, including scripts whose `#!` line names another tool.
 
 Each tool with a `program` gets `PATH = "/usr/bin:/bin"` and its own empty `TMPDIR`, unless its table sets them, and reads and writes your project as [Project access](#project-access) says.
 
@@ -420,7 +434,7 @@ A tool’s connections go through the box’s gateway, where your policy decides
 contain_egress = false
 ```
 
-This doesn’t make SSH work for git: the box has no `ssh`, as the [`@box/git` README](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/resources/packs/git/README.md#limitations) says.
+This doesn’t make SSH work for git: the box has no `ssh`, as the [`@box/git` README](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/resources/packs/git/README.md#limitations) says.
 
 Know what that gives away. The tool, and every program it starts, can then connect to any host, outside your policy, and no credential from a route reaches it. The agent picks the tool’s arguments, so it can aim those connections wherever it likes. Don’t set it on a general client such as `curl`, or on an interpreter. The tool still reaches only the files it’s granted, so a client such as `ssh` needs grants for its program and for what it reads, such as an SSH agent socket, and the box refuses a grant in `~/.ssh`.
 
@@ -433,7 +447,7 @@ With native filesystem policy, your policy also decides the file operations that
 -   On macOS: the [native policy requirements](/docs/user-guide/box/security/native-filesystem-policy/index.md#macos-requirements).
 -   On Linux: an ARM64 machine with the required kernel support, and the `CAP_BPF` and `CAP_PERFMON` capabilities for `box`, which a normal install does not give it. Linux x86-64 refuses selection.
 
-See the [prerequisites in Box’s own guide](/docs/user-guide/box/security/native-filesystem-policy/index.md) and the [build instructions](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/dev/manual-testing.md#build-the-native-filesystem-policy-experiment).
+See the [prerequisites in Box’s own guide](/docs/user-guide/box/security/native-filesystem-policy/index.md) and the [build instructions](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/dev/manual-testing.md#build-the-native-filesystem-policy-experiment).
 
 These prerequisites apply only when you enable this feature. With it disabled, the [standard installation requirements](/docs/user-guide/box/install/index.md#requirements) apply.
 
@@ -457,7 +471,7 @@ The box refuses to start a run that turns it on when it cannot check, so a `box`
 
 On macOS, native policy checks need the `box` process to stay alive. If an uncatchable signal such as `SIGKILL` terminates it, programs in the box can survive. Those programs can then perform new file operations within their existing filesystem grants without native policy checks, so previously denied operations can succeed. Because `box` cannot catch that signal, it cannot run its normal shutdown cleanup.
 
-[Experimental native filesystem policy](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/design/cli/profile-language.md#experimental-native-filesystem-policy) has the background.
+[Experimental native filesystem policy](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/design/cli/profile-language.md#experimental-native-filesystem-policy) has the background.
 
 ## Errors
 

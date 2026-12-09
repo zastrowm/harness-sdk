@@ -197,4 +197,4 @@ For errors from the box itself, see [If something goes wrong](/docs/user-guide/b
 
 -   [Telemetry](/docs/user-guide/box/guides/record-telemetry/index.md): send records to a file of your own, and what each record carries.
 -   [The `[telemetry.<label>]` table](/docs/user-guide/box/reference/configuration/index.md#telemetrylabel): every key, and the exporter variables a box owns.
--   [How telemetry works](https://github.com/strands-agents/box/blob/08105a9613aeb086c76d71dcc65cbaa3c9a7f4c4/docs/design/telemetry.md): which process records, what a workload cannot forge, and where a record can be lost.
+-   [How telemetry works](https://github.com/strands-agents/box/blob/9619f6ea58fc03e4d145502a988b048cd08db650/docs/design/telemetry.md): which process records, what a workload cannot forge, and where a record can be lost.

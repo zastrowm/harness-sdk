@@ -50,16 +50,29 @@ The server picks a device automatically — `cuda`, then `mps`, then `cpu`. Pass
 
 ## Flags worth knowing
 
--   `--vision` loads the vision tower on the v1 Qwen3.5 checkpoint so requests may carry base64 `images`. v2 Gemma 4 models accept images without this flag. See [designs/images](https://github.com/strands-labs/strands-decider/blob/6d85079caf1f1906ebb0f1370b56ef28ba7aa93e/designs/images.md).
--   `--max-concurrency N` caps in-flight requests. Each request runs to completion before another picks it up on the engine.
--   `--max-batch N` sets the per-request question budget.
+-   `--vision` loads the vision tower on the v1 Qwen3.5 checkpoint so requests may carry base64 `images`. v2 Gemma 4 models accept images without this flag. See [designs/images](https://github.com/strands-labs/strands-decider/blob/29e2fc3a576b1857b71127ec99c4acf48a6929f4/designs/images.md).
+-   `--max-concurrency N` caps in-flight requests. With v1 batching it bounds how many requests can wait for or use the micro-batcher; v2 checkpoints bound concurrent backend calls and return 503 after `--queue-timeout`.
+-   `--max-batch N` sets both the per-request question budget and the v1 cross-request row budget.
+-   `--batching` and `--no-batching` control v1 cross-request batching. It is on by default for v1 CUDA checkpoints and off for other devices and v2.
+-   `--batch-wait-ms N` lets a v1 request wait up to N milliseconds for other queued requests. The default, 0, takes only requests already queued.
+-   `--no-batch-tune` skips the v1 CUDA startup profiling run.
 -   `--device-map auto` splits a model across multiple GPUs when one is not enough.
 
 ## Shared-prefix cache
 
 Asking several questions about the same state is nearly free because the server encodes the state once and reuses the hidden representation for every question in the request. For low-latency decisions, pack related questions into a single POST rather than opening several.
 
+## Cross-request batching
+
+On CUDA, v1 text checkpoints batch rows from concurrent requests into shared, right-padded forwards. One worker owns the device. Each forward stays within `--max-batch` rows and `--max-batch-tokens` padded tokens, or 16,384 tokens when the token cap is unset. Requests with several questions still use the shared-prefix path alone.
+
+At startup, v1 CUDA serving profiles 1, 2, 4, and larger row counts at 256, 1,024, and 4,096 tokens. It stops when a forward runs out of memory and keeps the fastest row count for each width. `--no-batch-tune` skips the profiling run. `/health` reports the budgets, tuned caps, cycles, requests, and largest number of requests in one cycle.
+
+On one L40S, the v1 `strands-decider-2B-qwen3.5-v1-2610` checkpoint with 32 requests in flight served 49.1 decisions/s at 256 tokens, versus 6.4 without batching. It served 7.77 versus 3.03 at 1,024 tokens and 3.20 versus 1.07 at 4,096 tokens. Tuned and unbatched serving selected the same answer on 99.58% of 1,895 decision prompts; the differences were near ties. Batching can reduce throughput when one request already fills the GPU, so use `--no-batching` for that workload.
+
+The v2 `DecisionEngine` keeps its existing bounded-concurrency path and does not use this v1 row batcher. Passing `--batching`, `--batch-tune`, or a nonzero `--batch-wait-ms` for a v2 checkpoint fails before the listener starts instead of silently ignoring the setting.
+
 ## Deeper reading
 
--   [designs/inference](https://github.com/strands-labs/strands-decider/blob/6d85079caf1f1906ebb0f1370b56ef28ba7aa93e/designs/inference.md) — full operator reference, calibration notes, and Mac/MLX kernel details.
+-   [designs/inference](https://github.com/strands-labs/strands-decider/blob/29e2fc3a576b1857b71127ec99c4acf48a6929f4/designs/inference.md) — full operator reference, calibration notes, and Mac/MLX kernel details.
 -   [Deployment](/docs/labs/strands-decider/deployment/local/index.md) — local, SageMaker, Lambda, and other hosting targets.

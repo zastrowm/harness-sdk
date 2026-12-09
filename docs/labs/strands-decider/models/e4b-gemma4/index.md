@@ -19,7 +19,7 @@ The mid-size Gemma 4 v1 checkpoint. A LoRA adapter on `google/gemma-4-E4B-it` pl
 | Held-out short tasks (n=6,000) | 0.684 |
 | Held-out code tasks (n=1,996) | 0.815 |
 
-Full per-skill numbers in the HF card and in [evaluation/results.md](https://github.com/strands-labs/strands-decider/blob/6d85079caf1f1906ebb0f1370b56ef28ba7aa93e/evaluation/results.md).
+Full per-skill numbers in the HF card and in [evaluation/results.md](https://github.com/strands-labs/strands-decider/blob/29e2fc3a576b1857b71127ec99c4acf48a6929f4/evaluation/results.md).
 
 ## Run it
 

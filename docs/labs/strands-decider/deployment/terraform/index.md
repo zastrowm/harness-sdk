@@ -17,7 +17,7 @@ CMD ["strands-decider", "serve", \
      "--port", "8000"]
 ```
 
-Build `--platform linux/amd64` for most cloud hosts; use a GPU-capable base and host for the Gemma 4 12B / 26B-A4B models ([designs/inference](https://github.com/strands-labs/strands-decider/blob/6d85079caf1f1906ebb0f1370b56ef28ba7aa93e/designs/inference.md#environments-for-serving)).
+Build `--platform linux/amd64` for most cloud hosts; use a GPU-capable base and host for the Gemma 4 12B / 26B-A4B models ([designs/inference](https://github.com/strands-labs/strands-decider/blob/29e2fc3a576b1857b71127ec99c4acf48a6929f4/designs/inference.md#environments-for-serving)).
 
 ## AWS ECS / Fargate
 
