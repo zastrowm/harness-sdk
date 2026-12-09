@@ -65,8 +65,8 @@ When authoring or reviewing documentation pages, follow the voice guide and the 
 ├── SITE-ARCHITECTURE.md          # Detailed Astro/Starlight customizations
 ├── .build/
 │   ├── api-docs/                 # Generated Python and TypeScript API reference
-│   ├── changelog/                # Release files read by the changelog collection: changelog/data branch plus curation (not committed)
-│   ├── changelog-data/           # Fetched checkout of the changelog/data branch (not committed)
+│   ├── changelog/                # Release files read by the changelog collection: data/changelog branch plus curation (not committed)
+│   ├── changelog-data/           # Fetched checkout of the data/changelog branch (not committed)
 │   ├── external-docs/
 │   │   ├── strands-box/          # Generated imported Box docs (not committed)
 │   │   └── strands-decider/      # Generated imported Decider docs (not committed)
@@ -91,7 +91,7 @@ When authoring or reviewing documentation pages, follow the voice guide and the 
 │   ├── content/                  # Content collections
 │   │   ├── announcements/        # Site-wide announcement banner entries (one YAML each, auto-expire after 14 days)
 │   │   ├── catalog/              # Community catalog entries (one YAML per integration, zod-validated)
-│   │   ├── changelog-curated/    # Hand-written release highlights and notes; generated release files live on the changelog/data branch (see .github/workflows/CHANGELOG-SYNC.md)
+│   │   ├── changelog-curated/    # Hand-written release highlights and notes; generated release files live on the data/changelog branch (see .github/workflows/CHANGELOG-SYNC.md)
 │   │   ├── courses/              # Course metadata (one YAML per course, zod-validated)
 │   │   ├── events/               # Community event entries (one YAML per event, zod-validated)
 │   │   └── docs/                 # Documentation content (Markdown/MDX)

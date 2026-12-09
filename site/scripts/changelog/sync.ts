@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 // CLI entry for the changelog generator. Generates/updates the changelog .md
-// files in a checkout of the `changelog/data` branch. Does NOT commit -- the
+// files in a checkout of the `data/changelog` branch. Does NOT commit -- the
 // workflow commits and pushes the resulting diff. Runnable locally after
 // `npm run changelog:fetch` (which checks the branch out into
 // .build/changelog-data, the default --data-dir):
@@ -45,7 +45,7 @@ async function main() {
 
   const here = dirname(fileURLToPath(import.meta.url))
   const siteRoot = resolve(here, '../..') // scripts/changelog -> site
-  // Root of a changelog/data branch checkout; release paths are relative to it.
+  // Root of a data/changelog branch checkout; release paths are relative to it.
   const dataDir = resolve(siteRoot, arg('data-dir') || process.env.CHANGELOG_DATA_DIR || DATA_CHECKOUT_DIR)
 
   if (flag('check')) {

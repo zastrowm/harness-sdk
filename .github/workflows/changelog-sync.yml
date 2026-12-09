@@ -1,7 +1,7 @@
 name: "Changelog: Sync"
 
 # Generates the changelog file for every published release that doesn't have
-# one yet and pushes it to the `changelog/data` branch. The docs build fetches
+# one yet and pushes it to the `data/changelog` branch. The docs build fetches
 # that branch (site/scripts/changelog/fetch.ts), so a new release reaches the
 # site on the next deploy with no PR to merge. See CHANGELOG-SYNC.md.
 
@@ -50,12 +50,12 @@ jobs:
     concurrency:
       group: changelog-sync
       cancel-in-progress: false
-    # Writes only the changelog/data branch. GITHUB_TOKEN also reads the four
+    # Writes only the data/changelog branch. GITHUB_TOKEN also reads the four
     # public source repositories' releases and PRs.
     permissions:
       contents: write
     env:
-      DATA_BRANCH: changelog/data
+      DATA_BRANCH: data/changelog
       CHANGELOG_DATA_DIR: ${{ github.workspace }}/changelog-data
     steps:
       - uses: actions/checkout@v7
