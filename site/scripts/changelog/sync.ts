@@ -1,8 +1,10 @@
 #!/usr/bin/env tsx
 // CLI entry for the changelog generator. Generates/updates the changelog .md
-// files in the working tree. Does NOT open a PR -- the workflow (or a developer
-// running this locally) commits the resulting diff. Runnable locally:
-//   tsx scripts/changelog/sync.ts --mode backfill
+// files in a checkout of the `data/changelog` branch. Does NOT commit -- the
+// workflow commits and pushes the resulting diff. Runnable locally after
+// `npm run changelog:fetch` (which checks the branch out into
+// .build/changelog-data, the default --data-dir):
+//   tsx scripts/changelog/sync.ts --mode backfill --skip-existing
 //   tsx scripts/changelog/sync.ts --tag python/v1.42.0
 //   tsx scripts/changelog/sync.ts --check   (exit 1: a release has no file; 2: could not verify)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
@@ -11,6 +13,7 @@ import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { run, findMissing } from './run'
 import { makeClient } from './github-client'
+import { DATA_CHECKOUT_DIR, DATA_SUBDIR } from './paths'
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`)
@@ -41,13 +44,19 @@ async function main() {
   const skipExisting = flag('skip-existing') || process.env.SKIP_EXISTING === 'true'
 
   const here = dirname(fileURLToPath(import.meta.url))
-  const repoRoot = resolve(here, '../../..') // scripts/changelog -> site -> repo root
+  const siteRoot = resolve(here, '../..') // scripts/changelog -> site
+  // Root of a data/changelog branch checkout; release paths are relative to it.
+  const dataDir = resolve(siteRoot, arg('data-dir') || process.env.CHANGELOG_DATA_DIR || DATA_CHECKOUT_DIR)
 
   if (flag('check')) {
+    if (!existsSync(join(dataDir, DATA_SUBDIR))) {
+      console.error(`changelog: no release files in ${dataDir}; run \`npm run changelog:fetch\` first`)
+      process.exit(2)
+    }
     const missing = await findMissing({
       repo: sourceRepo,
       client: makeClient(resolveToken(), (m) => console.warn(`warning: ${m}`)),
-      exists: async (p) => existsSync(join(repoRoot, p)),
+      exists: async (p) => existsSync(join(dataDir, p)),
     }).catch((e) => {
       console.error(`changelog: could not verify ${sourceRepo}: ${e instanceof Error ? e.message : e}`)
       process.exit(2)
@@ -56,6 +65,13 @@ async function main() {
     if (missing.length) process.exit(1)
     console.log(`changelog: every ${sourceRepo} release has a changelog file`)
     return
+  }
+
+  // Without the existing files, --skip-existing would regenerate every release
+  // (thousands of API calls). A new data branch needs an empty changelog/ folder.
+  if (!existsSync(join(dataDir, DATA_SUBDIR))) {
+    console.error(`changelog: no ${DATA_SUBDIR}/ folder in ${dataDir}; run \`npm run changelog:fetch\` first`)
+    process.exit(1)
   }
 
   if (mode === 'single' && !tag) {
@@ -74,13 +90,13 @@ async function main() {
     client,
     readExisting: async (p) => {
       try {
-        return readFileSync(join(repoRoot, p), 'utf8')
+        return readFileSync(join(dataDir, p), 'utf8')
       } catch {
         return null
       }
     },
     writeFile: async (p, contents) => {
-      const full = join(repoRoot, p)
+      const full = join(dataDir, p)
       mkdirSync(dirname(full), { recursive: true })
       writeFileSync(full, contents)
     },
