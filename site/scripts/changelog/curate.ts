@@ -1,5 +1,5 @@
 // Lay hand-written curation over a generated release file. Generated files live
-// on the `changelog/data` branch and are rewritten by the sync workflow without
+// on the `data/changelog` branch and are rewritten by the sync workflow without
 // review; curation (a `highlights:` summary and a markdown body) lives on main
 // in src/content/changelog-curated/<sdk>/<file>.md, so it goes through normal
 // review. A curated file holds only those two parts:

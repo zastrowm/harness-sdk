@@ -20,7 +20,7 @@ defaults:
     working-directory: site
 
 jobs:
-  # Generate any missing release files and push them to the changelog/data
+  # Generate any missing release files and push them to the data/changelog
   # branch, which the build below fetches. See CHANGELOG-SYNC.md.
   changelog:
     if: ${{ !inputs.skip_changelog_sync }}

@@ -50,7 +50,7 @@ describe('buildContent', () => {
     const result = buildContent(path.join(tmp, 'data'), path.join(tmp, 'curated'), path.join(tmp, 'out'))
 
     expect(result.warnings).toEqual([
-      'src/content/changelog-curated/box/v9.0.0.md has no release file on changelog/data; skipped',
+      'src/content/changelog-curated/box/v9.0.0.md has no release file on data/changelog; skipped',
     ])
   })
 

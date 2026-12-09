@@ -1,11 +1,11 @@
 // Where changelog data lives. Generated release files are not committed to
-// main: the sync workflow writes them to the `changelog/data` branch, and the
+// main: the sync workflow writes them to the `data/changelog` branch, and the
 // site build fetches that branch (see fetch.ts and CHANGELOG-SYNC.md).
 // Hand-written highlights and notes stay on main, under CURATED_DIR, and are
 // laid over the generated files at fetch time (see curate.ts).
 
 /** Branch that holds the generated release files. */
-export const DATA_BRANCH = 'changelog/data'
+export const DATA_BRANCH = 'data/changelog'
 
 /** Folder on the data branch that holds `<sdk>/<file>.md` release files. */
 export const DATA_SUBDIR = 'changelog'
