@@ -679,3 +679,5 @@ body:has(.cat-page) {
   border: 0;
   background: var(--sl-color-bg);
 }
+
+/* preview deployment test: no page */
