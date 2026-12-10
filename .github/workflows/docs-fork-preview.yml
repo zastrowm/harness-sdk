@@ -8,7 +8,7 @@ name: "Docs: Fork Preview"
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, closed]
     paths:
       - 'site/**'
       - '.github/workflows/docs-*'
@@ -22,10 +22,11 @@ jobs:
   preview:
     name: Build and Deploy Preview
     # Only PRs from branches in this repository: the job checks out PR code with a write token.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      deployments: write
       pages: read
       pull-requests: write
 
@@ -33,8 +34,44 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PREVIEW_DIR: pr-cms-${{ github.event.pull_request.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
     steps:
+      # Same deployment steps as docs-deploy-preview.yml.
+      - name: Start preview deployment
+        id: deployment
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const environment = 'docs-preview';
+            const task = `docs-preview:pr-${process.env.PR_NUMBER}`;
+            const previous = await github.paginate(github.rest.repos.listDeployments, {
+              owner, repo, environment, task, per_page: 100,
+            });
+            for (const { id } of previous) {
+              const { data: [latest] } = await github.rest.repos.listDeploymentStatuses({
+                owner, repo, deployment_id: id, per_page: 1,
+              });
+              if (latest?.state !== 'inactive') {
+                await github.rest.repos.createDeploymentStatus({
+                  owner, repo, deployment_id: id, state: 'inactive', auto_inactive: false,
+                });
+              }
+            }
+            const { data: deployment } = await github.rest.repos.createDeployment({
+              owner, repo, environment, task,
+              ref: process.env.PR_HEAD_SHA,
+              description: `Docs preview for PR #${process.env.PR_NUMBER}`,
+              auto_merge: false,
+              required_contexts: [],
+            });
+            await github.rest.repos.createDeploymentStatus({
+              owner, repo, deployment_id: deployment.id, state: 'in_progress',
+              log_url: process.env.RUN_URL, auto_inactive: false,
+            });
+            core.setOutput('id', deployment.id);
+
       # The Pages URL depends on the owner's settings (github.io or a custom domain).
       - name: Find Pages URL
         env:
@@ -97,6 +134,26 @@ jobs:
           git diff --cached --quiet || git commit -q -m "Preview PR #$PR_NUMBER at $PR_HEAD_SHA"
           git push origin HEAD:docs-previews
 
+      - name: Finish preview deployment
+        if: always() && steps.deployment.outputs.id
+        uses: actions/github-script@v9
+        env:
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+          JOB_STATUS: ${{ job.status }}
+          PREVIEW_URL: ${{ env.PAGES_ORIGIN }}${{ env.PAGES_ROOT }}/${{ env.PREVIEW_DIR }}/
+        with:
+          script: |
+            const status = process.env.JOB_STATUS;
+            const state = status === 'success' ? 'success' : status === 'cancelled' ? 'inactive' : 'failure';
+            await github.rest.repos.createDeploymentStatus({
+              ...context.repo,
+              deployment_id: Number(process.env.DEPLOYMENT_ID),
+              state,
+              environment_url: state === 'success' ? process.env.PREVIEW_URL : '',
+              log_url: process.env.RUN_URL,
+              auto_inactive: false,
+            });
+
       - name: Comment on PR
         uses: actions/github-script@v9
         with:
@@ -134,4 +191,31 @@ jobs:
               await github.rest.issues.createComment({
                 owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body,
               });
+            }
+
+  retire-preview:
+    name: Retire Preview Deployment
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    steps:
+      - name: Hide the preview link
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const task = `docs-preview:pr-${context.payload.pull_request.number}`;
+            const deployments = await github.paginate(github.rest.repos.listDeployments, {
+              owner, repo, environment: 'docs-preview', task, per_page: 100,
+            });
+            for (const { id } of deployments) {
+              const { data: [latest] } = await github.rest.repos.listDeploymentStatuses({
+                owner, repo, deployment_id: id, per_page: 1,
+              });
+              if (latest?.state !== 'inactive') {
+                await github.rest.repos.createDeploymentStatus({
+                  owner, repo, deployment_id: id, state: 'inactive', auto_inactive: false,
+                });
+              }
             }
