@@ -134,27 +134,8 @@ jobs:
           git diff --cached --quiet || git commit -q -m "Preview PR #$PR_NUMBER at $PR_HEAD_SHA"
           git push origin HEAD:docs-previews
 
-      - name: Finish preview deployment
-        if: always() && steps.deployment.outputs.id
-        uses: actions/github-script@v9
-        env:
-          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
-          JOB_STATUS: ${{ job.status }}
-          PREVIEW_URL: ${{ env.PAGES_ORIGIN }}${{ env.PAGES_ROOT }}/${{ env.PREVIEW_DIR }}/
-        with:
-          script: |
-            const status = process.env.JOB_STATUS;
-            const state = status === 'success' ? 'success' : status === 'cancelled' ? 'inactive' : 'failure';
-            await github.rest.repos.createDeploymentStatus({
-              ...context.repo,
-              deployment_id: Number(process.env.DEPLOYMENT_ID),
-              state,
-              environment_url: state === 'success' ? process.env.PREVIEW_URL : '',
-              log_url: process.env.RUN_URL,
-              auto_inactive: false,
-            });
-
       - name: Comment on PR
+        id: comment
         uses: actions/github-script@v9
         with:
           script: |
@@ -183,15 +164,38 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber,
             });
             const existing = comments.find(c => c.user.type === 'Bot' && c.body.includes('Documentation Preview'));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body,
-              });
-            }
+            const { data: comment } = existing
+              ? await github.rest.issues.updateComment({
+                  owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body,
+                })
+              : await github.rest.issues.createComment({
+                  owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body,
+                });
+            // The deployment button links this comment when it lists changed pages.
+            if (links.length) core.setOutput('url', comment.html_url);
+
+      - name: Finish preview deployment
+        if: always() && steps.deployment.outputs.id
+        uses: actions/github-script@v9
+        env:
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
+          JOB_STATUS: ${{ job.status }}
+          PREVIEW_URL: ${{ env.PAGES_ORIGIN }}${{ env.PAGES_ROOT }}/${{ env.PREVIEW_DIR }}/
+          COMMENT_URL: ${{ steps.comment.outputs.url }}
+        with:
+          script: |
+            const status = process.env.JOB_STATUS;
+            const state = status === 'success' ? 'success' : status === 'cancelled' ? 'inactive' : 'failure';
+            // Link the comment's list of changed pages, or the site when it lists none.
+            const url = process.env.COMMENT_URL || process.env.PREVIEW_URL;
+            await github.rest.repos.createDeploymentStatus({
+              ...context.repo,
+              deployment_id: Number(process.env.DEPLOYMENT_ID),
+              state,
+              environment_url: state === 'success' ? url : '',
+              log_url: process.env.RUN_URL,
+              auto_inactive: false,
+            });
 
   retire-preview:
     name: Retire Preview Deployment
