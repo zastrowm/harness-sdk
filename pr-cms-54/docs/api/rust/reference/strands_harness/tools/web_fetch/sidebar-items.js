@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["WebFetchTransport"],"fn":["web_fetch_tool"],"struct":["WebFetchConfig","WebFetchConfigBuilder"]};

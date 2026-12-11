@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ApiKey","OpenAIApi"],"struct":["ApiKeySetter","BedrockMantleConfig","Credentials","OpenAIClientConfig","OpenAIClientConfigBuilder","OpenAIModel","OpenAIModelConfig","OpenAIModelConfigBuilder","OpenAIModelOptions","OpenAIModelOptionsBuilder","SharedCredentialsProvider"]};

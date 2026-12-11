@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_READ_DESCRIPTION"],"fn":["make_read","read"],"struct":["MakeReadOptions","MakeReadOptionsBuilder"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["Axis","SpecValue"],"struct":["AgentSpec","ChildAgentBuilder","Choice","ChoiceOption","Fixed","Inherit","Open","Preset"]};

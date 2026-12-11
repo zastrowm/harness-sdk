@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["InjectionTrigger"],"struct":["InjectionConfig","InjectionConfigBuilder","InjectionContext","RenderContent"]};

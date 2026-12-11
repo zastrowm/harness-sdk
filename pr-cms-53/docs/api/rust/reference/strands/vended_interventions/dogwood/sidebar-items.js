@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["ContextEnricher","ContextEnricherInput","DogwoodAuthorization","DogwoodAuthorizationConfig","DogwoodAuthorizationConfigBuilder","EntityInput","EntityRef","PrincipalResolver"]};

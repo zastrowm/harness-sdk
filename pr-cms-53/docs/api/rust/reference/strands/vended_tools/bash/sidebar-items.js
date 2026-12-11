@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["bash"],"struct":["BashOutput","BashSessionError","BashTimeoutError"]};

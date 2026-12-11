@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["CEDAR_AUTHORIZATION_STATE_KEY"],"enum":["CedarEntities"],"struct":["CedarAuthorization","CedarAuthorizationConfig","CedarAuthorizationConfigBuilder","ContextEnricher","ContextEnricherInput","PrincipalResolver","ToolDefinition","TypeAndId"]};

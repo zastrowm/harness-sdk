@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["TodoStatus"],"struct":["TodoItem","Todos","TodosConfig","TodosConfigBuilder"]};

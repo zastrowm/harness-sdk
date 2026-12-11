@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["EDIT_DESCRIPTION","READ_DESCRIPTION","WRITE_DESCRIPTION"],"fn":["edit_tool","read_tool","shell_tool","write_tool"]};

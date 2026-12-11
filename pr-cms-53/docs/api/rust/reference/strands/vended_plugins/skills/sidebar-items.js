@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["SkillSource"],"struct":["AgentSkills","AgentSkillsConfig","AgentSkillsConfigBuilder","Skill","SkillConfig","SkillConfigBuilder","SkillLoadOptions","SkillLoadOptionsBuilder"]};

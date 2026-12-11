@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["AttributeValue","BaggageProcessor"],"fn":["get_meter","get_tracer","setup_meter","setup_tracer"],"struct":["AgentLoopMetricsData","AgentMetrics","AgentTrace","BaggageKeyPredicate","InvocationMetricsData","MeterConfig","MeterGuard","TelemetryExporters","ToolMetricsData","ToolUsage","TracerConfig","TracerGuard"],"type":["BaggageKeyPredicates"]};

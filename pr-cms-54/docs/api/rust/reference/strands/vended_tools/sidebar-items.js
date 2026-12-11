@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["bash","edit","handoff_to_user","http_request","mcp_router","notebook","paths","python_repl","read","shell","sleep","stop","subagent","web_fetch","write"]};

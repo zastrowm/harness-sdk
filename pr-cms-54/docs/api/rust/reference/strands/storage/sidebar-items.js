@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["namespace"],"mod":["search"],"struct":["InMemoryStorage","InMemoryStorageConfig","InMemoryStorageConfigBuilder","LocalFileStorage","LocalFileStorageConfig","LocalFileStorageConfigBuilder","NamespacedStorage"],"trait":["IntoStorage","Storage"]};

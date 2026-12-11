@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["WebFetchMode"],"fn":["make_web_fetch","web_fetch"],"struct":["MakeWebFetchOptions","MakeWebFetchOptionsBuilder"]};

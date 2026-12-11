@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_MAX_STOP_MESSAGE_LENGTH","DEFAULT_STOP_DESCRIPTION","DEFAULT_STOP_MESSAGE"],"fn":["make_stop","stop"],"struct":["MakeStopOptions","MakeStopOptionsBuilder"]};

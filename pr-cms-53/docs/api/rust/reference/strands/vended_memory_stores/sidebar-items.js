@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["file_memory_store","test_memory_store"]};

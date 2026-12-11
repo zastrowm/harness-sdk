@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["MiddlewareError","MiddlewarePhase","StageItem"],"struct":["ExecuteToolContext","ExecuteToolResult","ExecuteToolStage","InvokeModelContext","InvokeModelResult","InvokeModelStage","Middleware","MiddlewareCleanup","MiddlewareInterruptResult","MiddlewareNext","StageStream"],"trait":["MiddlewareStage"],"type":["StageResult"]};

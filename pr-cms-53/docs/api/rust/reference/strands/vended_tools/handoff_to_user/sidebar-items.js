@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["HANDOFF_INTERRUPT_NAME"],"fn":["handoff_to_user","make_handoff_to_user"],"struct":["MakeHandoffToUserOptions","MakeHandoffToUserOptionsBuilder"]};
