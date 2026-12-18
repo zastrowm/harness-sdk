@@ -81,8 +81,11 @@ export default function legacyRedirectPages(redirects: Record<string, string>, b
     name: 'legacy-redirect-pages',
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
-        const count = await writeLegacyRedirectPages(fileURLToPath(dir), redirects, base)
+        const outputDir = fileURLToPath(dir)
+        const count = await writeLegacyRedirectPages(outputDir, redirects, base)
         logger.info(`wrote readable content for ${count} internal legacy routes`)
+        // Hosts that can send real redirects (CloudFront) load this map instead of serving the stubs.
+        await fs.writeFile(path.join(outputDir, 'redirects.json'), `${JSON.stringify(redirects, null, 2)}\n`)
       },
     },
   }

@@ -1,0 +1,148 @@
+# Test deploy of the production site to S3 + CloudFront (infra/docs-hosting).
+# Fork-only experiment: runs on pushes to the cloudfront-hosting-test branch.
+# Setup: deploy infra/docs-hosting, then set repo variables DOCS_CF_ROLE_ARN, DOCS_CF_BUCKET,
+# DOCS_CF_KVS_ARN and DOCS_CF_DOMAIN from its outputs, and create the docs-cloudfront-test
+# environment limited to this branch.
+name: "Docs: Deploy CloudFront Test"
+
+on:
+  push:
+    branches: [cloudfront-hosting-test]
+    paths:
+      - 'site/**'
+      - 'infra/docs-hosting/**'
+      - '.github/workflows/docs-deploy-cloudfront-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-cloudfront-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Checkout samples
+        uses: actions/checkout@v7
+        with:
+          repository: strands-agents/samples
+          path: samples-source
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+        working-directory: .
+
+      # Same inputs as the production deploy, so pages can be compared byte for byte.
+      - name: Build CMS
+        run: npm run cms:build
+        env:
+          SAMPLES_SOURCE_DIR: ${{ github.workspace }}/samples-source
+          SAMPLES_REQUIRE_SOURCE: '1'
+          SITE_DOMAIN: https://strandsagents.com
+          CHANGELOG_DATA_REPOSITORY: strands-agents/harness-sdk
+
+      - name: Create latest/ links for llms.txt files
+        run: |
+          mkdir -p dist/latest
+          ln dist/llms.txt dist/latest/llms.txt
+          ln dist/llms-full.txt dist/latest/llms-full.txt
+
+      - name: Upload site
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: site-dist
+          path: site/dist
+          retention-days: 3
+
+  # Kept apart from the build so build steps never hold AWS credentials.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: docs-cloudfront-test
+      url: https://${{ vars.DOCS_CF_DOMAIN }}/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout deploy script
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: infra/docs-hosting/scripts
+          persist-credentials: false
+
+      - name: Download site
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: site-dist
+          path: site/dist
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DOCS_CF_ROLE_ARN }}
+          role-session-name: GitHubActions-DocsCloudFront-${{ github.run_id }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Deploy release
+        env:
+          BUCKET: ${{ vars.DOCS_CF_BUCKET }}
+          KVS_ARN: ${{ vars.DOCS_CF_KVS_ARN }}
+          RELEASE: ${{ github.sha }}
+        run: python3 infra/docs-hosting/scripts/deploy.py --bucket "$BUCKET" --kvs-arn "$KVS_ARN" --release "$RELEASE"
+
+  compare:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout compare script
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: infra/docs-hosting/scripts
+          persist-credentials: false
+
+      - name: Download site
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: site-dist
+          path: site/dist
+
+      - name: Compare with strandsagents.com
+        env:
+          DOMAIN: ${{ vars.DOCS_CF_DOMAIN }}
+        run: |
+          rc=0
+          python3 infra/docs-hosting/scripts/compare.py --test "https://$DOMAIN" --redirects site/dist/redirects.json --out compare-report.json > compare.txt || rc=$?
+          cat compare.txt
+          { echo '```'; cat compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: compare-report
+          path: compare-report.json
+          retention-days: 7

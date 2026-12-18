@@ -1,0 +1,7 @@
+{
+  "app": "node bin/app.mjs",
+  "context": {
+    "githubRepo": "zastrowm/harness-sdk",
+    "githubEnvironment": "docs-cloudfront-test"
+  }
+}
