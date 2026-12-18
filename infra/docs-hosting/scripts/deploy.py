@@ -52,6 +52,12 @@ def upload(dist, bucket, release):
     for pattern, _ in TYPED:
         excludes += ['--exclude', pattern]
     s3_copy(str(dist), dest, PAGES, *excludes)
+    # /release.txt tells anyone which release is live.
+    with tempfile.NamedTemporaryFile('w', suffix='.txt') as marker:
+        marker.write(f'{release}\n')
+        marker.flush()
+        aws('s3', 'cp', marker.name, f'{dest}release.txt', '--only-show-errors', '--cache-control', PAGES,
+            '--content-type', 'text/plain; charset=utf-8', capture=False)
     aws('s3', 'cp', str(dist / '404.html'), f's3://{bucket}/404.html', '--only-show-errors',
         '--cache-control', 'public, max-age=60', '--content-type', 'text/html; charset=utf-8', capture=False)
 

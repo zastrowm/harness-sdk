@@ -102,7 +102,7 @@ def main():
                 problems.append(f'redirect: {path} -> got {b.get("status")} {b.get("location")!r}, want 301 {target!r}')
 
     cases = [
-        ('/docs', 301, '/docs/'),
+        ('/blog', 301, '/blog/'),
         ('/docs/api/python/strands.telemetry.config/', 200, None),
         ('/docs/api/python/strands.telemetry.config', 301, '/docs/api/python/strands.telemetry.config/'),
         ('/does-not-exist/', 404, None),
