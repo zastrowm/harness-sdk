@@ -1,7 +1,7 @@
 // Viewer-request function for the docs site (cloudfront-js-2.0).
-// 1. Old URLs listed in the key value store get a real 301.
-// 2. Folder URLs without a trailing slash get a 301 to the slash form, as GitHub Pages does.
-// 3. Everything else is served from the live release folder, releases/<sha>/.
+// 1. Folder URLs without a trailing slash get a 301 to the slash form, as GitHub Pages does.
+// 2. Everything else is served from the live release folder, releases/<sha>/.
+// Old-URL redirects are not here: each release stores them on its stub files (see viewer-response.js).
 import cf from 'cloudfront';
 
 const kvs = cf.kvs('__KVS_ID__');
@@ -22,53 +22,26 @@ function querystring(qs) {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-function redirect(location, request) {
-  return {
-    statusCode: 301,
-    statusDescription: 'Moved Permanently',
-    headers: {
-      location: { value: location + (location.indexOf('?') === -1 ? querystring(request.querystring) : '') },
-      'cache-control': { value: 'public, max-age=3600' },
-    },
-  };
-}
-
-async function lookup(key) {
-  try {
-    return await kvs.get(key);
-  } catch (e) {
-    return null;
-  }
-}
-
 async function handler(event) {
   const request = event.request;
   const uri = request.uri;
   const last = uri.slice(uri.lastIndexOf('/') + 1);
-  const isFile = FILE.test(last);
 
-  // Redirect keys are folder paths with a trailing slash. index.md twins follow their page.
-  let key = uri;
-  let suffix = '';
-  if (uri.endsWith('/index.md')) {
-    key = uri.slice(0, -'index.md'.length);
-    suffix = 'index.md';
-  } else if (uri.endsWith('/index.html')) {
-    key = uri.slice(0, -'index.html'.length);
-  } else if (!isFile && !uri.endsWith('/')) {
-    key = `${uri}/`;
-  }
-  const target = await lookup(`r:${key}`);
-  if (target !== null) {
-    return redirect(suffix && target.endsWith('/') ? target + suffix : target, request);
+  if (!FILE.test(last) && !uri.endsWith('/')) {
+    return {
+      statusCode: 301,
+      statusDescription: 'Moved Permanently',
+      headers: {
+        location: { value: `${uri}/${querystring(request.querystring)}` },
+        'cache-control': { value: 'public, max-age=3600' },
+      },
+    };
   }
 
-  if (!isFile && !uri.endsWith('/')) {
-    return redirect(`${uri}/`, request);
-  }
-
-  const release = await lookup('__release');
-  if (release === null) {
+  let release;
+  try {
+    release = await kvs.get('__release');
+  } catch (e) {
     return { statusCode: 503, statusDescription: 'Service Unavailable' };
   }
   request.uri = `/releases/${release}${uri.endsWith('/') ? `${uri}index.html` : uri}`;

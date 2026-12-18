@@ -3,8 +3,11 @@
 
 1. Upload dist/ to s3://<bucket>/releases/<release>/ with explicit Content-Type and Cache-Control.
 2. Copy 404.html to the bucket root (CloudFront error pages read a fixed path).
-3. Sync dist/redirects.json into the key value store as r:<old path> -> <new path>.
+3. Rewrite each old URL in dist/redirects.json as an empty stub (index.html and index.md) whose
+   S3 metadata names the new URL. The viewer-response function turns those into 301s, so the
+   redirects belong to the release and switch and roll back with it.
 4. Point __release at the new folder. This is the switch; everything before it is invisible.
+   The key value store holds nothing else.
 5. Delete release folders beyond the newest --keep.
 
 Rollback: deploy.py --rollback <release> only moves __release.
@@ -17,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BATCH = 50  # UpdateKeys limit
@@ -62,16 +66,38 @@ def upload(dist, bucket, release):
         '--cache-control', 'public, max-age=60', '--content-type', 'text/html; charset=utf-8', capture=False)
 
 
-def redirect_keys(dist):
+def stub_objects(dist):
+    """(key under the release folder, redirect target, content type) for every old URL."""
     redirects = json.loads((dist / 'redirects.json').read_text())
-    keys = {}
+    stubs = []
     for source, target in redirects.items():
-        path = source if source.endswith('.html') else source.rstrip('/') + '/'
-        key = f'r:{path}'
-        if len(key.encode()) > 512 or len(target.encode()) > 1024:
-            sys.exit(f'redirect too long for the key value store: {source} -> {target}')
-        keys[key] = target
-    return keys
+        if not target.isascii() or len(target) > 1024:
+            sys.exit(f'redirect target cannot be stored as S3 metadata: {source} -> {target}')
+        path = source.strip('/')
+        if path.endswith('.html'):
+            stubs.append((path, target, 'text/html; charset=utf-8'))
+            continue
+        folder = f'{path}/' if path else ''
+        stubs.append((f'{folder}index.html', target, 'text/html; charset=utf-8'))
+        md_target = target + 'index.md' if target.startswith('/') and target.endswith('/') else target
+        stubs.append((f'{folder}index.md', md_target, 'text/markdown; charset=utf-8'))
+    return stubs
+
+
+def write_stubs(dist, bucket, release):
+    stubs = stub_objects(dist)
+
+    def put(stub):
+        key, target, content_type = stub
+        aws('s3api', 'put-object', '--bucket', bucket, '--key', f'releases/{release}/{key}',
+            '--content-type', content_type, '--cache-control', PAGES,
+            '--metadata', json.dumps({'redirect-location': target}))
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(put, stubs))
+    print(f'redirects: {len(stubs)} stub files for {len(stubs) // 2} old URLs '
+          f'in {time.monotonic() - started:.1f}s')
 
 
 def list_keys(kvs):
@@ -105,15 +131,11 @@ def update_keys(kvs, puts=(), deletes=()):
             aws(*args)
 
 
-def sync_redirects(dist, kvs):
-    wanted = redirect_keys(dist)
-    current = {k: v for k, v in list_keys(kvs).items() if k.startswith('r:')}
-    puts = [(k, v) for k, v in wanted.items() if current.get(k) != v]
-    deletes = [k for k in current if k not in wanted]
-    started = time.monotonic()
-    update_keys(kvs, puts, deletes)
-    print(f'redirects: {len(wanted)} wanted, {len(puts)} written, {len(deletes)} deleted '
-          f'in {time.monotonic() - started:.1f}s')
+def set_release(kvs, release):
+    stale = [k for k in list_keys(kvs) if k != '__release']
+    update_keys(kvs, [('__release', release)], stale)
+    if stale:
+        print(f'removed {len(stale)} stale keys from the key value store')
 
 
 def releases(bucket):
@@ -149,8 +171,8 @@ def main():
             sys.exit(f'no release folder {args.release}')
     else:
         upload(args.dist, args.bucket, args.release)
-        sync_redirects(args.dist, args.kvs_arn)
-    update_keys(args.kvs_arn, [('__release', args.release)])
+        write_stubs(args.dist, args.bucket, args.release)
+    set_release(args.kvs_arn, args.release)
     print(f'live release: {args.release}')
     if not args.rollback:
         prune(args.bucket, args.keep, args.release)
