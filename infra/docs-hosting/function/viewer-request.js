@@ -14,8 +14,9 @@ function querystring(qs) {
   for (const key in qs) {
     const entry = qs[key];
     const values = entry.multiValue ? entry.multiValue.map((v) => v.value) : [entry.value];
-    for (const value of values) {
-      parts.push(value === '' ? key : `${key}=${value}`);
+    // The CloudFront runtime has no for...of.
+    for (let i = 0; i < values.length; i++) {
+      parts.push(values[i] === '' ? key : `${key}=${values[i]}`);
     }
   }
   return parts.length ? `?${parts.join('&')}` : '';
